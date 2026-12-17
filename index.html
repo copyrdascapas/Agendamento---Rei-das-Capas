@@ -1,0 +1,687 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agenda Rei das Capas</title>
+<style>
+:root{--bg:#f4f5f7;--card:#fff;--txt:#1d2430;--mut:#6b7280;--line:#e5e7eb;--marca:#F97316;--pri:#EA580C;--pri-esc:#C2410C;--pri2:#FFF7ED;--ok:#0b8043;--warn:#b91c1c;--bad:#c62828}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--txt);font-size:15px}
+a{color:var(--pri-esc)}
+button{font:inherit;cursor:pointer;border:1px solid var(--line);background:#fff;color:var(--txt);border-radius:8px;padding:8px 12px}
+button.pri{background:var(--pri-esc);color:#fff;border-color:var(--pri-esc);font-weight:600}
+button.pri:hover:not(:disabled){background:#9A3412;border-color:#9A3412}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--marca);outline-offset:-1px;border-color:var(--marca)}
+button.bad{background:var(--bad);color:#fff;border-color:var(--bad)}
+button:disabled{opacity:.5;cursor:default}
+input,select,textarea{font:inherit;width:100%;padding:9px 10px;border:1px solid #cfd4dc;border-radius:8px;background:#fff;color:var(--txt)}
+input[type=checkbox]{width:auto}
+label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
+.hidden{display:none!important}
+.sub{color:var(--mut);font-size:13px;margin-top:2px;overflow-wrap:anywhere}
+.erro{color:var(--bad);font-size:14px;margin-top:8px}
+
+header{position:sticky;top:0;z-index:5;background:var(--pri);border-bottom:3px solid var(--marca);color:#fff;padding:10px 14px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header h1{font-size:17px;margin:0;flex:1;white-space:nowrap}
+header button{background:rgba(255,255,255,.16);color:#fff;border-color:transparent;padding:6px 10px}
+.aviso{margin:12px 14px 0;padding:10px 12px;border-radius:8px;background:#fef2f2;color:var(--warn);border:1px solid #fecaca;cursor:pointer;font-weight:600}
+
+/* painel: calendário + dia escolhido */
+.painel{display:grid;gap:14px;padding:14px;max-width:1150px;margin:0 auto}
+@media(min-width:860px){.painel{grid-template-columns:380px 1fr;align-items:start}.cal{position:sticky;top:64px}}
+.cal,.diaBox{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.calTopo{display:flex;align-items:center;gap:6px;padding:10px}
+.calTopo .mes{flex:1;text-align:center;font-weight:700;font-size:16px}
+.calTopo button{padding:6px 11px}
+.semana,.grade{display:grid;grid-template-columns:repeat(7,1fr)}
+.semana div{text-align:center;font-size:12px;color:var(--mut);padding:4px 0 6px;font-weight:600}
+.grade{gap:2px;padding:0 6px 8px}
+.dcel{border:0;background:none;border-radius:10px;padding:6px 0 4px;min-height:60px;display:flex;flex-direction:column;align-items:center;gap:3px}
+.dcel:hover{background:#f3f4f6}
+.dcel .n{font-size:14px;font-weight:600;width:28px;height:28px;line-height:28px;border-radius:50%}
+.dcel.fora .n{color:#c0c4cc;font-weight:400}
+.dcel.passado .n{color:#9aa1ab}
+.dcel.hoje .n{outline:2px solid var(--marca);outline-offset:-2px;color:var(--pri-esc)}
+.dcel.sel{background:var(--pri2)}
+.dcel.sel .n{background:var(--pri);color:#fff;outline:0}
+.pts{display:flex;gap:2px;align-items:center;height:8px}
+.pt{width:6px;height:6px;border-radius:50%}
+.mais{font-size:10px;color:var(--mut);line-height:8px}
+.calRod{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;border-top:1px solid var(--line);font-size:13px;color:var(--mut)}
+.legenda{display:flex;gap:10px;flex-wrap:wrap}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px;vertical-align:middle}
+
+.diaTopo{display:flex;align-items:center;gap:10px;padding:12px;border-bottom:1px solid var(--line);background:#fafbfc}
+.diaTopo h2{margin:0;font-size:17px;flex:1}
+.diaTopo .qtd{display:block;font-size:13px;color:var(--mut);font-weight:400;margin-top:2px}
+
+/* itens do dia */
+.item{display:flex;gap:12px;padding:12px;border-bottom:1px solid var(--line)}
+.item:last-child{border-bottom:0}
+.hora{min-width:92px;font-variant-numeric:tabular-nums;font-weight:600;padding-top:1px}
+.ag{border-left:5px solid #999;cursor:pointer}
+.ag:hover{background:#fafbfc}
+.info{flex:1;min-width:0}
+.topo{display:flex;align-items:baseline;gap:8px;justify-content:space-between}
+.serv{font-size:16px;font-weight:700;line-height:1.25}
+.num{font-size:15px;font-weight:700;color:var(--pri-esc);font-variant-numeric:tabular-nums;white-space:nowrap;background:var(--pri2);border:1px solid #fed7aa;border-radius:8px;padding:2px 9px}
+.num.sem{font-size:12px;font-weight:600;color:var(--mut);background:#f4f5f7;border-color:var(--line)}
+.det-ped{display:inline-block;font-size:20px;font-weight:800;color:var(--pri-esc);background:var(--pri2);border:1px solid #fed7aa;border-radius:10px;padding:4px 12px;margin-top:8px}
+.carro{font-size:15px;font-weight:600;color:#334155;margin-top:3px}
+.resp{display:inline-block;font-size:11px;padding:1px 7px;border-radius:999px;color:#fff;margin-top:6px}
+.tag{display:inline-block;font-size:12px;padding:3px 8px;border-radius:8px;background:#fef2f2;color:var(--warn);border:1px solid #fecaca;margin-top:6px}
+.livre{color:var(--ok);background:#f3faf5;cursor:pointer}
+.livre:hover{background:#e6f4ea}
+.vazio{padding:14px;color:var(--mut)}
+.secaoDia{font-size:12px;font-weight:700;text-transform:uppercase;color:var(--mut);padding:10px 12px 6px;background:#fafbfc;border-bottom:1px solid var(--line);letter-spacing:.3px}
+.fica{background:#fbfaf5}
+.periodo{font-size:13px;color:#7a5b00;margin-top:3px}
+.cliP{font-size:13px;color:var(--mut);margin-top:2px}
+.carros{font-size:10px;color:#7a5b00;line-height:10px;font-weight:600}
+.chk{display:flex;gap:8px;align-items:center;margin-top:12px;padding:10px;border:1px solid #f0e2b6;background:#fffbea;border-radius:8px;color:var(--txt);font-size:14px;cursor:pointer}
+
+/* modo widget: lista de hoje e amanhã */
+.lista{display:grid;gap:10px;padding:10px}
+.lista .diaTopo h2{font-size:15px}
+body.widget{font-size:14px}
+body.widget header{padding:8px 10px}
+body.widget header h1{font-size:15px}
+body.widget .hora{min-width:84px}
+
+/* login e modais */
+#login{max-width:360px;margin:60px auto;background:#fff;padding:24px;border-radius:14px;border:1px solid var(--line)}
+#login h1{margin:0 0 4px;font-size:20px}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:flex-start;justify-content:center;padding:24px 12px;z-index:20;overflow:auto}
+.caixa{background:#fff;border-radius:14px;padding:18px;width:100%;max-width:480px}
+.caixa h3{margin:0 0 6px}
+.caixa h4{margin:18px 0 6px;font-size:13px;text-transform:uppercase;color:var(--mut)}
+.linha2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.rodape{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
+.det-serv{font-size:21px;font-weight:700;margin:0}
+.det-carro{font-size:18px;font-weight:600;color:#334155;margin-top:4px}
+.det{display:grid;grid-template-columns:auto 1fr;gap:8px 14px;margin-top:14px;font-size:15px}
+.det dt{color:var(--mut)}
+.det dd{margin:0;overflow-wrap:anywhere}
+.urow{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}
+.urow span.n{flex:1}
+.urow button{padding:4px 9px;font-size:13px}
+.pend{border:1px solid #fecaca;background:#fff8f8;border-radius:10px;padding:10px;margin-bottom:8px}
+.acoes{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.acoes button{padding:5px 10px;font-size:13px}
+.copiar{font-size:12px;background:#f4f5f7;padding:8px;border-radius:8px;overflow-wrap:anywhere}
+#toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#222;color:#fff;padding:10px 16px;border-radius:8px;z-index:30;max-width:90%}
+</style>
+</head>
+<body>
+
+<div id="login" class="hidden">
+  <h1>📅 Agenda Rei das Capas</h1>
+  <div class="sub">Entre com seu nome e PIN</div>
+  <label>Quem é você?</label>
+  <select id="lNome"></select>
+  <label>PIN</label>
+  <input id="lPin" type="password" inputmode="numeric" autocomplete="off">
+  <div id="lErro" class="erro"></div>
+  <div class="rodape"><button class="pri" id="btnEntrar">Entrar</button></div>
+</div>
+
+<div id="app" class="hidden">
+  <header>
+    <h1>📅 Agenda Rei das Capas</h1>
+    <button id="btnCompleta" class="hidden" title="Abrir agenda completa">⤢ Abrir</button>
+    <button id="btnEu" title="Trocar meu PIN"></button>
+    <button id="btnMaster" class="hidden">⚙️ Master</button>
+    <button id="btnSair">Sair</button>
+  </header>
+  <div class="aviso hidden" id="avisoPend"></div>
+
+  <!-- Modo completo: calendário + dia -->
+  <div class="painel" id="painel">
+    <div class="cal">
+      <div class="calTopo">
+        <button id="btnMesAnt" title="Mês anterior">‹</button>
+        <span class="mes" id="mesNome"></span>
+        <button id="btnMesProx" title="Próximo mês">›</button>
+        <button id="btnHoje">Hoje</button>
+      </div>
+      <div class="semana"><div>D</div><div>S</div><div>T</div><div>Q</div><div>Q</div><div>S</div><div>S</div></div>
+      <div class="grade" id="grade"></div>
+      <div class="calRod"><div class="legenda" id="legenda"></div></div>
+    </div>
+    <div class="diaBox">
+      <div class="diaTopo">
+        <h2 id="diaTitulo">—<span class="qtd" id="diaQtd"></span></h2>
+        <button class="pri" id="btnNovo">+ Agendar</button>
+      </div>
+      <div id="diaLista"><div class="vazio">Carregando…</div></div>
+    </div>
+  </div>
+
+  <!-- Modo widget: hoje e amanhã -->
+  <div class="lista hidden" id="lista"></div>
+</div>
+
+<div id="modal" class="modal hidden"><div class="caixa" id="caixa"></div></div>
+<div id="toast" class="hidden"></div>
+
+<script src="config.js"></script>
+<script>
+// O link do backend (API_URL) fica no arquivo config.js
+const MODO = new URLSearchParams(location.search).get('modo') || 'completo';
+const URL_APP = location.href.split('?')[0].split('#')[0];
+const WIDGET = MODO === 'widget';
+const CORES = {'1':'#7986cb','2':'#33b679','3':'#8e24aa','4':'#e67c73','5':'#e0a800','6':'#f4511e',
+               '7':'#039be5','8':'#616161','9':'#3f51b5','10':'#0b8043','11':'#d50000'};
+const PEDIDO = 'CANCELAMENTO PEDIDO';
+const $ = id => document.getElementById(id);
+let TOKEN = null, DADOS = null, PEND = [];
+let mes = primeiroDoMes(new Date());   // mês mostrado no calendário
+let diaSel = iso(new Date());          // dia escolhido
+
+/* ---------- utilidades ---------- */
+function hojeData(){ const d = new Date(); d.setHours(0,0,0,0); return d; }
+function primeiroDoMes(d){ return new Date(d.getFullYear(), d.getMonth(), 1); }
+function addDias(d, n){ const x = new Date(d); x.setDate(x.getDate() + n); return x; }
+function iso(d){ return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); }
+function deIso(s){ const [y,m,d] = s.split('-').map(Number); return new Date(y, m-1, d); }
+function inicioGrade(m){ const d = new Date(m); d.setDate(1 - d.getDay()); return d; }
+function min(h){ const [a,b] = h.split(':').map(Number); return a*60 + b; }
+function hhmm(m){ return String(Math.floor(m/60)).padStart(2,'0') + ':' + String(m%60).padStart(2,'0'); }
+function fmtCurto(d){ return d.toLocaleDateString('pt-BR', {day:'2-digit', month:'2-digit'}); }
+function fmtLongo(d){ const t = d.toLocaleDateString('pt-BR', {weekday:'long', day:'2-digit', month:'long'}); return t.charAt(0).toUpperCase() + t.slice(1); }
+function fmtDur(m){ if (m < 60) return m + ' min'; const h = Math.floor(m/60), r = m%60; return h + 'h' + (r ? String(r).padStart(2,'0') : ''); }
+function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function guardar(k, v){ try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch(e){} }
+function ler(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }
+function toast(msg){ const t = $('toast'); t.textContent = msg; t.classList.remove('hidden'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.add('hidden'), 3500); }
+function corDe(nome){ const u = (DADOS ? DADOS.usuarios : []).find(x => x.nome === nome); return u ? (CORES[u.cor] || '#9e9e9e') : '#9e9e9e'; }
+function campos(){ return (DADOS && DADOS.config.campos) || []; }
+function fmtExtra(c, v){ if (!v) return ''; if (c.tipo === 'valor') return 'R$ ' + v; if (c.tipo === 'data' && /^\d{4}-\d{2}-\d{2}$/.test(v)) return v.split('-').reverse().join('/'); return v; }
+function acharEv(id){ return (DADOS ? DADOS.eventos : []).concat(PEND).find(e => e.id === id); }
+function cobre(e, ds){ return e.data <= ds && e.dataFim >= ds; }
+function carrosDoDia(ds){ return DADOS.eventos.filter(e => cobre(e, ds)).sort((a, b) => a.data.localeCompare(b.data) || a.dataFim.localeCompare(b.dataFim)); }
+function eventosDoDia(ds){ return carrosDoDia(ds); }
+function diasEntre(a, b){ return Math.round((deIso(b) - deIso(a)) / 864e5); }
+function grupos(ds){
+  const c = carrosDoDia(ds);
+  return {
+    entram: c.filter(e => e.data === ds),
+    ficam:  c.filter(e => e.data < ds && e.dataFim > ds),
+    saem:   c.filter(e => e.data < ds && e.dataFim === ds),
+    total:  c.length,
+  };
+}
+function resumoDia(ds){
+  const g = grupos(ds);
+  if (!g.total) return 'Nenhum carro agendado';
+  const p = [g.total + ' carro(s) na loja'];
+  if (g.entram.length) p.push(g.entram.length + ' entra(m)');
+  if (g.saem.length) p.push(g.saem.length + ' sai(em)');
+  return p.join(' · ');
+}
+function periodoTxt(e){
+  const n = diasEntre(e.data, e.dataFim) + 1;
+  return fmtCurto(deIso(e.data)) + (n > 1 ? ' → ' + fmtCurto(deIso(e.dataFim)) + ' · ' + n + ' dias' : ' · sai no mesmo dia');
+}
+
+/* Conversa com o Apps Script sem usar as contas Google logadas no navegador */
+function api(fn, ...args){
+  return new Promise((res, rej) => {
+    fetch(API_URL, { method: 'POST', body: JSON.stringify({ fn: fn, args: args }), credentials: 'omit', redirect: 'follow' })
+      .then(r => r.json())
+      .then(j => {
+        if (j.ok) return res(j.resultado);
+        const msg = String(j.erro || 'Erro desconhecido').replace(/^(Exception|Error):\s*/, '');
+        if (msg.indexOf('SESSAO_EXPIRADA') >= 0) { sair(); toast('Sua sessão expirou. Entre de novo.'); }
+        if (msg.indexOf('TROCAR_PIN') >= 0) { abrirCriarPin(''); return rej(new Error('Crie seu PIN para continuar.')); }
+        rej(new Error(msg));
+      })
+      .catch(() => rej(new Error('Sem conexão com o sistema. Verifique a internet e tente de novo.')));
+  });
+}
+
+/* ---------- login ---------- */
+async function mostrarLogin(){
+  $('app').classList.add('hidden');
+  $('login').classList.remove('hidden');
+  if (typeof API_URL === 'undefined' || !/\/exec$/.test(API_URL)) { $('lErro').textContent = 'Falta configurar: cole o link /exec do Apps Script no arquivo config.js.'; return; }
+  try {
+    const nomes = await api('listarNomes');
+    $('lNome').innerHTML = nomes.map(n => '<option>' + esc(n) + '</option>').join('');
+    if (!nomes.length) $('lErro').textContent = 'Nenhum vendedor cadastrado ainda.';
+    const ult = ler('agendaUltimoNome');
+    if (ult && nomes.indexOf(ult) >= 0) $('lNome').value = ult;
+  } catch(e){ $('lErro').textContent = e.message; }
+  $('lPin').focus();
+}
+async function entrar(){
+  $('lErro').textContent = '';
+  $('btnEntrar').disabled = true;
+  try {
+    const r = await api('login', $('lNome').value, $('lPin').value);
+    TOKEN = r.token; guardar('agendaToken', TOKEN); guardar('agendaUltimoNome', r.nome);
+    const pinDigitado = $('lPin').value;
+    $('lPin').value = '';
+    mostrarApp();
+    if (r.trocarPin) abrirCriarPin(pinDigitado, r.nome); else carregar();
+  } catch(e){ $('lErro').textContent = e.message; }
+  finally { $('btnEntrar').disabled = false; }
+}
+function sair(){
+  const eraAdmin = DADOS && DADOS.eu && DADOS.eu.superAdmin;
+  TOKEN = null; DADOS = null; guardar('agendaToken', null); fecharModal();
+  if (eraAdmin) { location.href = 'admin.html'; return; }   // admin volta para a página de login dele
+  mostrarLogin();
+}
+function mostrarApp(){ $('login').classList.add('hidden'); $('app').classList.remove('hidden'); }
+
+/* ---------- carregar dados ---------- */
+async function carregar(silencioso){
+  if (!TOKEN) return;
+  try {
+    DADOS = WIDGET
+      ? await api('getAgenda', TOKEN, iso(hojeData()), 2)
+      : await api('getAgenda', TOKEN, iso(inicioGrade(mes)), 42);
+    render();
+  } catch(e){ if (!silencioso) toast(e.message); }
+}
+
+function render(){
+  const eu = DADOS.eu;
+  $('btnEu').textContent = '👤 ' + eu.nome;
+  $('btnMaster').classList.toggle('hidden', !eu.master);
+  const av = $('avisoPend');
+  if (eu.master && DADOS.pendentes > 0){
+    av.textContent = '⚠️ ' + DADOS.pendentes + ' pedido(s) de cancelamento esperando sua aprovação. Clique para ver.';
+    av.classList.remove('hidden');
+  } else av.classList.add('hidden');
+
+  if (WIDGET){
+    $('painel').classList.add('hidden'); $('lista').classList.remove('hidden');
+    $('lista').innerHTML = [hojeData(), addDias(hojeData(), 1)].map((d, i) => {
+      const ds = iso(d);
+      return '<div class="diaBox"><div class="diaTopo"><h2>' + (i ? 'Amanhã' : 'Hoje') + ' · ' + fmtCurto(d) +
+        '<span class="qtd">' + resumoDia(ds) + '</span></h2></div>' + itensDoDia(ds) + '</div>';
+    }).join('');
+    return;
+  }
+  renderCalendario();
+  renderDia();
+}
+
+/* ---------- calendário do mês ---------- */
+function renderCalendario(){
+  const nomeMes = mes.toLocaleDateString('pt-BR', {month:'long'});
+  $('mesNome').textContent = nomeMes.charAt(0).toUpperCase() + nomeMes.slice(1) + ' ' + mes.getFullYear();
+  const hoje = iso(new Date()), ini = inicioGrade(mes);
+  let html = '';
+  for (let i = 0; i < 42; i++){
+    const d = addDias(ini, i), ds = iso(d);
+    const g = grupos(ds), evs = g.entram, loja = g.total;
+    const cls = ['dcel'];
+    if (d.getMonth() !== mes.getMonth()) cls.push('fora');
+    if (ds < hoje) cls.push('passado');
+    if (ds === hoje) cls.push('hoje');
+    if (ds === diaSel) cls.push('sel');
+    const pts = evs.slice(0, 4).map(e => '<span class="pt" style="background:' + (e.status === PEDIDO ? '#e0a800' : corDe(e.vendedor)) + '"></span>').join('') +
+                (evs.length > 4 ? '<span class="mais">+' + (evs.length - 4) + '</span>' : '');
+    html += '<button class="' + cls.join(' ') + '" data-dia="' + ds + '" title="' + resumoDia(ds) + '">' +
+            '<span class="n">' + d.getDate() + '</span><span class="pts">' + pts + '</span>' +
+            (loja ? '<span class="carros">🚗 ' + loja + '</span>' : '') + '</button>';
+  }
+  $('grade').innerHTML = html;
+  $('legenda').innerHTML = DADOS.usuarios.map(u =>
+    '<span><span class="dot" style="background:' + (CORES[u.cor] || '#999') + '"></span>' + esc(u.nome) + '</span>').join('');
+}
+
+function escolherDia(ds){
+  diaSel = ds;
+  const d = deIso(ds);
+  if (d.getMonth() !== mes.getMonth() || d.getFullYear() !== mes.getFullYear()){ mes = primeiroDoMes(d); carregar(); }
+  else { renderCalendario(); renderDia(); }
+}
+
+/* ---------- dia escolhido ---------- */
+function renderDia(){
+  const d = deIso(diaSel);
+  $('diaTitulo').innerHTML = esc(fmtLongo(d)) + (diaSel === iso(new Date()) ? ' · hoje' : '') +
+    '<span class="qtd">' + resumoDia(diaSel) + '</span>';
+  $('btnNovo').disabled = d < hojeData();
+  $('diaLista').innerHTML = itensDoDia(diaSel);
+}
+
+function itensDoDia(ds){
+  const g = grupos(ds);
+  const sec = (tit, lista, vazio) => '<div class="secaoDia">' + tit + ' (' + lista.length + ')</div>' +
+    (lista.length ? lista.map(e => cardAg(e, ds)).join('') : '<div class="vazio">' + vazio + '</div>');
+  return sec('⬇️ Entram', g.entram, 'Nenhum carro entra neste dia.') +
+    (g.ficam.length ? sec('🚗 Continuam na loja', g.ficam, '') : '') +
+    (g.saem.length ? sec('⬆️ Saem', g.saem, '') : '');
+}
+
+/* Cartão: serviço, carro, nº do pedido, cliente e vendedor */
+function cardAg(e, ds){
+  ds = ds || e.data;
+  const cor = corDe(e.vendedor), n = diasEntre(e.data, e.dataFim) + 1, k = diasEntre(e.data, ds) + 1;
+  const rot = ds === e.data ? (n > 1 ? 'Entra' : 'Entra e sai') : ds === e.dataFim ? 'Sai' : 'Dia ' + k + ' de ' + n;
+  return '<div class="item ag' + (n > 1 ? ' fica' : '') + '" data-a="ver" data-id="' + esc(e.id) + '" style="border-left-color:' + cor + '">' +
+    '<div class="hora">' + rot + '</div><div class="info">' +
+    '<div class="topo"><span class="serv">' + esc(e.servico || 'Serviço') + '</span>' +
+      (e.pedido ? '<span class="num">PED: ' + esc(e.pedido) + '</span>' : '<span class="num sem">Sem nº do pedido</span>') + '</div>' +
+    (e.veiculo ? '<div class="carro">' + esc(e.veiculo) + '</div>' : '') +
+    (e.cliente ? '<div class="cliP">' + esc(e.cliente) + '</div>' : '') +
+    '<div class="periodo">🗓️ ' + periodoTxt(e) + '</div>' +
+    '<span class="resp" style="background:' + cor + '">' + esc(e.vendedor || '—') + '</span>' +
+    (e.status === PEDIDO ? ' <span class="tag">⚠️ Cancelamento pedido</span>' : '') +
+    '</div></div>';
+}
+
+/* ---------- modais ---------- */
+function abrirModal(html){ $('caixa').innerHTML = html; $('modal').classList.remove('hidden'); }
+function fecharModal(){ $('modal').classList.add('hidden'); $('caixa').innerHTML = ''; }
+
+function abrirDetalhes(e){
+  const cor = corDe(e.vendedor), ex = e.extras || {};
+  const entrada = fmtLongo(deIso(e.data)), saida = fmtLongo(deIso(e.dataFim));
+  const nDias = diasEntre(e.data, e.dataFim) + 1;
+  let tel = '';
+  if (e.telefone){ let dig = e.telefone.replace(/\D/g, ''); if (dig.length === 10 || dig.length === 11) dig = '55' + dig;
+    tel = '<a href="https://wa.me/' + dig + '" target="_blank">' + esc(e.telefone) + '</a>'; }
+  const linha = (rot, val) => '<dt>' + esc(rot) + '</dt><dd>' + (val || '—') + '</dd>';
+  abrirModal(
+    '<p class="det-serv">' + esc(e.servico || 'Serviço') + '</p>' +
+    (e.veiculo ? '<div class="det-carro">🚗 ' + esc(e.veiculo) + '</div>' : '') +
+    (e.pedido ? '<div class="det-ped">PED: ' + esc(e.pedido) + '</div>' : '<div class="num sem" style="display:inline-block;margin-top:8px">Sem nº do pedido</div>') +
+    '<div class="tag" style="display:block;background:#fffbea;border-color:#f0e2b6;color:#7a5b00">' + (nDias > 1 ? '🚗 Carro fica na loja · ' + nDias + ' dias' : 'Entra e sai no mesmo dia') + '</div>' +
+    (e.status === PEDIDO ? '<div class="tag" style="display:block">⚠️ Cancelamento pedido por ' + esc(e.pedidoPor) + ': ' + esc(e.motivoCancel) + ' (aguardando Master)</div>' : '') +
+    '<dl class="det">' +
+      linha('Vendedor', '<span class="resp" style="background:' + cor + ';margin:0">' + esc(e.vendedor || '—') + '</span>') +
+      linha('Cliente', esc(e.cliente)) +
+      linha('Telefone', tel) +
+      linha('Entrada', esc(entrada)) +
+      linha('Saída prevista', esc(saida)) +
+      campos().map(c => linha(c.rotulo, esc(fmtExtra(c, ex[c.id])))).join('') +
+      (e.obs ? linha('Obs.', esc(e.obs)) : '') +
+    '</dl>' +
+    '<div class="sub" style="margin-top:12px">Agendado por ' + esc(e.criadoPor || e.vendedor || '—') + (e.criadoEm ? ' em ' + esc(e.criadoEm) : '') + '</div>' +
+    '<div class="rodape">' + botoesAcao(e) + '<button data-fechar>Fechar</button></div>'
+  );
+}
+
+function botoesAcao(e){
+  const eu = DADOS.eu, dono = e.vendedor === eu.nome, pedido = e.status === PEDIDO, id = esc(e.id);
+  let ac = '';
+  if (dono || eu.master) ac += '<button data-a="editar" data-id="' + id + '">✏️ Editar</button>';
+  if (eu.master){
+    ac += pedido
+      ? '<button class="bad" data-a="aprovar" data-id="' + id + '">Aprovar cancelamento</button><button data-a="recusar" data-id="' + id + '">Recusar pedido</button>'
+      : '<button class="bad" data-a="cancelar" data-id="' + id + '">Cancelar</button>';
+  } else if (!pedido) {
+    ac += '<button data-a="pedir" data-id="' + id + '">Pedir cancelamento</button>';
+  }
+  return ac;
+}
+
+function abrirForm(e, pre){
+  pre = pre || {};
+  const c = DADOS.config, eu = DADOS.eu;
+  const hoje = iso(new Date());
+  const ent = pre.data || (e ? e.data : (diaSel < hoje ? hoje : diaSel));
+  const sai = e ? e.dataFim : ent;
+  // Datas mínimas: hoje (ou a data original, se estiver editando um carro que já entrou)
+  const minEnt = e && e.data < hoje ? e.data : hoje;
+  const minSai = e && e.dataFim < hoje ? e.dataFim : hoje;
+  const resp = e ? (e.vendedor || eu.nome) : eu.nome;
+  const v = k => esc(e ? e[k] : '');
+  const ex = (e && e.extras) || {};
+  const extrasHtml = campos().map(cp => {
+    const val = ex[cp.id] || '', fid = 'fx_' + esc(cp.id);
+    const rot = '<label>' + esc(cp.rotulo) + (cp.obrigatorio ? ' *' : '') + '</label>';
+    if (cp.tipo === 'lista') return '<div>' + rot + '<select id="' + fid + '"><option value="">—</option>' +
+      (cp.opcoes || []).map(o => '<option' + (o === val ? ' selected' : '') + '>' + esc(o) + '</option>').join('') + '</select></div>';
+    if (cp.tipo === 'data') return '<div>' + rot + '<input id="' + fid + '" type="date" value="' + esc(val) + '"></div>';
+    const extra = cp.tipo === 'valor' ? ' inputmode="decimal" placeholder="0,00"' : cp.tipo === 'numero' ? ' inputmode="numeric"' : '';
+    return '<div>' + rot + '<input id="' + fid + '" maxlength="200"' + extra + ' value="' + esc(val) + '"></div>';
+  }).join('');
+
+  abrirModal(
+    '<h3>' + (e ? 'Editar agendamento' : 'Novo agendamento') + '</h3>' +
+    '<label>Serviço *</label><input id="fServ" maxlength="80" autocomplete="off" placeholder="Digite o serviço" value="' + v('servico') + '">' +
+    '<label>Veículo *</label><input id="fVei" maxlength="80" placeholder="Ex.: Hilux 2020 prata" value="' + v('veiculo') + '">' +
+    '<label>Nº do pedido</label><input id="fPed" maxlength="30" inputmode="numeric" placeholder="Opcional · ex.: 12345" value="' + v('pedido') + '">' +
+    '<div class="linha2"><div><label>Cliente</label><input id="fCli" maxlength="100" value="' + v('cliente') + '"></div>' +
+    '<div><label>Telefone / WhatsApp</label><input id="fTel" inputmode="tel" maxlength="30" value="' + v('telefone') + '"></div></div>' +
+    '<div class="linha2"><div><label>Data de entrada *</label><input id="fData" type="date" min="' + minEnt + '" value="' + esc(ent) + '"></div>' +
+    '<div><label>Saída prevista *</label><input id="fDataS" type="date" min="' + minSai + '" value="' + esc(sai) + '"></div></div>' +
+    '<div class="chk" id="fPeriodo" style="cursor:default"></div>' +
+    (eu.master
+      ? '<label>Vendedor responsável *</label><select id="fResp">' +
+          (DADOS.usuarios.some(u => u.nome === resp) ? '' : '<option value="" selected>— escolha o vendedor —</option>') +
+          DADOS.usuarios.map(u => '<option' + (u.nome === resp ? ' selected' : '') + '>' + esc(u.nome) + '</option>').join('') + '</select>'
+      : '<div class="sub" style="margin-top:12px">Vendedor responsável: <b>' + esc(resp) + '</b></div>') +
+    (extrasHtml ? '<div class="linha2">' + extrasHtml + '</div>' : '') +
+    '<label>Observação (opcional)</label><input id="fObs" maxlength="300" value="' + v('obs') + '">' +
+    '<div id="fErro" class="erro"></div>' +
+    '<div class="rodape"><button data-fechar>Voltar</button><button class="pri" id="fSalvar">Salvar</button></div>'
+  );
+  // Mostra quanto tempo o carro fica na loja
+  const atualizaPeriodo = () => {
+    if ($('fDataS').value < $('fData').value) $('fDataS').value = $('fData').value;
+    const n = diasEntre($('fData').value, $('fDataS').value);
+    $('fPeriodo').innerHTML = n > 0 ? '🚗 <b>Carro fica na loja</b> · ' + (n + 1) + ' dias (' + n + ' noite' + (n > 1 ? 's' : '') + ')' : 'Entra e sai no mesmo dia';
+  };
+  $('fData').onchange = atualizaPeriodo;
+  $('fDataS').onchange = atualizaPeriodo;
+  atualizaPeriodo();
+  $('fServ').focus();
+  $('fSalvar').onclick = async () => {
+    const extras = {};
+    for (const cp of campos()){
+      extras[cp.id] = $('fx_' + cp.id).value.trim();
+      if (cp.obrigatorio && !extras[cp.id]) return $('fErro').textContent = 'Preencha o campo "' + cp.rotulo + '".';
+    }
+    const d = {
+      id: e ? e.id : null, extras: extras,
+      servico: $('fServ').value.trim(), veiculo: $('fVei').value.trim(), pedido: $('fPed').value.trim(),
+      data: $('fData').value, dataSaida: $('fDataS').value, obs: $('fObs').value.trim(), responsavel: eu.master ? $('fResp').value : null,
+      cliente: $('fCli').value.trim(), telefone: $('fTel').value.trim(),
+    };
+    if (eu.master && !d.responsavel) return $('fErro').textContent = 'Escolha o vendedor responsável.';
+    if (!d.servico) return $('fErro').textContent = 'Informe o serviço.';
+    if (!d.veiculo) return $('fErro').textContent = 'Informe o veículo.';
+    if (!d.data || !d.dataSaida) return $('fErro').textContent = 'Informe a data de entrada e a saída prevista.';
+    if (d.dataSaida < d.data) return $('fErro').textContent = 'A saída não pode ser antes da entrada.';
+    if ((!e || d.data !== e.data) && d.data < hoje) return $('fErro').textContent = 'A data de entrada não pode ser no passado.';
+    if ((!e || d.dataSaida !== e.dataFim) && d.dataSaida < hoje) return $('fErro').textContent = 'A saída prevista não pode ser no passado.';
+    $('fSalvar').disabled = true; $('fErro').textContent = '';
+    try {
+      await api('salvarAgendamento', TOKEN, d);
+      fecharModal(); toast('Agendamento salvo ✔');
+      if (!WIDGET && !e) { diaSel = d.data; mes = primeiroDoMes(deIso(d.data)); }   // novo: vai para o dia da entrada
+      carregar();
+    } catch(er){ $('fErro').textContent = er.message; $('fSalvar').disabled = false; }
+  };
+}
+
+function modalMotivo(titulo, ev, aviso, botao, classe, valor, acao){
+  abrirModal(
+    '<h3>' + titulo + '</h3>' +
+    '<div class="sub">' + esc(ev.servico) + ' · ' + esc(ev.veiculo) + (ev.pedido ? ' · PED: ' + esc(ev.pedido) : '') + (ev.cliente ? ' · ' + esc(ev.cliente) : '') +
+      '<br>' + periodoTxt(ev) + ' · Vendedor: ' + esc(ev.vendedor) + '</div>' +
+    '<label>Motivo *</label><textarea id="mMot" rows="3" maxlength="300">' + esc(valor || '') + '</textarea>' +
+    '<div class="sub" style="margin-top:8px">' + aviso + '</div>' +
+    '<div id="mErro" class="erro"></div>' +
+    '<div class="rodape"><button data-fechar>Voltar</button><button class="' + classe + '" id="mOk">' + botao + '</button></div>'
+  );
+  $('mMot').focus();
+  $('mOk').onclick = async () => {
+    const m = $('mMot').value.trim();
+    if (!m) return $('mErro').textContent = 'Escreva o motivo.';
+    $('mOk').disabled = true;
+    try { await acao(m); fecharModal(); carregar(); }
+    catch(er){ $('mErro').textContent = er.message; $('mOk').disabled = false; }
+  };
+}
+
+async function executarAcao(a, el){
+  const id = el.dataset.id, ev = id ? acharEv(id) : null;
+  if (a === 'novo') return abrirForm(null, { data: el.dataset.data });
+  if (!ev) return toast('Atualize a tela.');
+  if (a === 'ver') return abrirDetalhes(ev);
+  if (a === 'editar') return abrirForm(ev);
+  if (a === 'pedir') return modalMotivo('Pedir cancelamento', ev,
+    'O agendamento continua na agenda até um Master aprovar.', 'Enviar pedido', 'pri', '',
+    m => api('pedirCancelamento', TOKEN, id, m).then(() => toast('Pedido enviado ao Master ✔')));
+  if (a === 'cancelar' || a === 'aprovar') return modalMotivo(
+    a === 'aprovar' ? 'Aprovar cancelamento' : 'Cancelar agendamento', ev,
+    'O horário será liberado e tudo fica registrado no histórico.', 'Cancelar agendamento', 'bad',
+    a === 'aprovar' ? ev.motivoCancel : '',
+    m => api('cancelar', TOKEN, id, m).then(() => toast('Agendamento cancelado')));
+  if (a === 'recusar'){
+    el.disabled = true;
+    const doPainel = !!el.closest('.pend');
+    try { await api('recusarCancelamento', TOKEN, id); toast('Pedido recusado. O agendamento continua.'); await carregar(); doPainel ? abrirMaster() : fecharModal(); }
+    catch(er){ toast(er.message); el.disabled = false; }
+  }
+}
+
+/* ---------- painel Master ---------- */
+async function abrirMaster(){
+  abrirModal('<h3>⚙️ Painel Master</h3><div class="vazio">Carregando…</div>');
+  try {
+    const [pend, users, link] = await Promise.all([
+      api('listarPendentes', TOKEN), api('listarUsuarios', TOKEN), api('linkHistorico', TOKEN)]);
+    PEND = pend;
+    const eu = DADOS.eu.nome;
+    abrirModal(
+      '<h3>⚙️ Painel Master</h3>' +
+      '<h4>Pedidos de cancelamento (' + pend.length + ')</h4>' +
+      (pend.length ? pend.map(e =>
+        '<div class="pend"><b>' + esc(e.servico) + '</b> · ' + esc(e.veiculo) + (e.pedido ? ' · PED: ' + esc(e.pedido) : '') + (e.cliente ? ' · ' + esc(e.cliente) : '') +
+        '<div class="sub">' + periodoTxt(e) + ' · Vendedor: ' + esc(e.vendedor) +
+        '<br>Pedido por <b>' + esc(e.pedidoPor) + '</b>: ' + esc(e.motivoCancel) + '</div>' +
+        '<div class="acoes"><button class="bad" data-a="aprovar" data-id="' + esc(e.id) + '">Aprovar cancelamento</button>' +
+        '<button data-a="recusar" data-id="' + esc(e.id) + '">Recusar</button></div></div>').join('')
+        : '<div class="sub">Nenhum pedido pendente.</div>') +
+      '<h4>Equipe</h4>' +
+      users.map(u => '<div class="urow"><span class="dot" style="background:' + (CORES[u.cor] || '#999') + '"></span>' +
+        '<span class="n">' + esc(u.nome) + (u.superAdmin ? ' <small>(Super admin · oculto)</small>' : u.master ? ' <small>(Master)</small>' : '') + '</span>' +
+        '<button data-m="pin" data-nome="' + esc(u.nome) + '" data-master="' + (u.master ? 1 : 0) + '">Novo PIN</button>' +
+        (u.nome !== eu ? '<button data-m="rem" data-nome="' + esc(u.nome) + '">Remover</button>' : '') + '</div>').join('') +
+      '<h4 id="uTit">Adicionar vendedor</h4>' +
+      '<div class="linha2"><div><label>Nome</label><input id="uNome" maxlength="40"></div>' +
+      '<div><label>PIN provisório (4 a 8 números)</label><input id="uPin" inputmode="numeric" maxlength="8"></div></div>' +
+      '<div class="sub">No primeiro acesso, a pessoa entra com o PIN provisório e cria o PIN dela.</div>' +
+      '<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="uMaster"> Acesso Master (pode cancelar)</label>' +
+      '<div id="uErro" class="erro"></div>' +
+      '<div class="rodape"><button class="pri" data-m="salvarU">Salvar</button></div>' +
+      '<h4>Links</h4>' +
+      '<div class="sub"><a href="' + esc(link) + '" target="_blank">📄 Abrir planilha de histórico</a></div>' +
+      '<label>Link do widget (tela inicial do PC)</label><div class="copiar">' + esc(URL_APP + '?modo=widget') + '</div>' +
+      '<div class="rodape"><button data-fechar>Fechar</button></div>'
+    );
+  } catch(e){ abrirModal('<h3>Painel Master</h3><div class="erro">' + esc(e.message) + '</div><div class="rodape"><button data-fechar>Fechar</button></div>'); }
+}
+
+async function acaoMaster(m, el){
+  if (m === 'pin'){
+    $('uTit').textContent = 'Redefinir PIN de ' + el.dataset.nome;
+    $('uNome').value = el.dataset.nome; $('uMaster').checked = el.dataset.master === '1';
+    $('uPin').value = ''; $('uPin').focus();
+  }
+  if (m === 'rem'){
+    if (!el.dataset.ok){ el.dataset.ok = '1'; el.textContent = 'Confirmar?'; el.classList.add('bad'); return; }
+    el.disabled = true;
+    try { await api('removerUsuario', TOKEN, el.dataset.nome); toast('Removido'); await carregar(); abrirMaster(); }
+    catch(er){ toast(er.message); el.disabled = false; }
+  }
+  if (m === 'salvarU'){
+    el.disabled = true; $('uErro').textContent = '';
+    try { await api('salvarUsuario', TOKEN, $('uNome').value, $('uPin').value, $('uMaster').checked); toast('Salvo ✔'); await carregar(); abrirMaster(); }
+    catch(er){ $('uErro').textContent = er.message; el.disabled = false; }
+  }
+}
+
+/* Primeiro acesso ou PIN redefinido: obriga a pessoa a criar o PIN dela */
+function abrirCriarPin(provisorio, nome){
+  abrirModal(
+    '<h3>🔐 Crie seu PIN</h3>' +
+    '<div class="sub">' + (nome ? 'Olá, ' + esc(nome) + '! ' : '') + 'Você entrou com um PIN provisório. Crie agora o seu PIN pessoal. Só você vai saber.</div>' +
+    (provisorio ? '' : '<label>PIN provisório (o que você recebeu)</label><input id="cA" type="password" inputmode="numeric">') +
+    '<label>Seu novo PIN (4 a 8 números)</label><input id="cN" type="password" inputmode="numeric" maxlength="8">' +
+    '<label>Repita o novo PIN</label><input id="cR" type="password" inputmode="numeric" maxlength="8">' +
+    '<div id="cErro" class="erro"></div>' +
+    '<div class="rodape"><button id="cSair">Sair</button><button class="pri" id="cOk">Salvar meu PIN</button></div>'
+  );
+  $('modal').dataset.travado = '1';   // não fecha clicando fora
+  (provisorio ? $('cN') : $('cA')).focus();
+  $('cSair').onclick = () => { delete $('modal').dataset.travado; sair(); };
+  $('cOk').onclick = async () => {
+    const atual = provisorio || $('cA').value, novo = $('cN').value;
+    if (!/^\d{4,8}$/.test(novo)) return $('cErro').textContent = 'O PIN deve ter de 4 a 8 números.';
+    if (novo !== $('cR').value) return $('cErro').textContent = 'Os PINs não conferem.';
+    $('cOk').disabled = true; $('cErro').textContent = '';
+    try {
+      TOKEN = await api('trocarMeuPin', TOKEN, atual, novo); guardar('agendaToken', TOKEN);
+      delete $('modal').dataset.travado; fecharModal(); toast('PIN criado ✔ Use ele nos próximos acessos.'); carregar();
+    } catch(er){ $('cErro').textContent = er.message; $('cOk').disabled = false; }
+  };
+}
+
+function abrirMeuPin(){
+  abrirModal(
+    '<h3>Trocar meu PIN</h3>' +
+    '<label>PIN atual</label><input id="pA" type="password" inputmode="numeric">' +
+    '<label>Novo PIN (4 a 8 números)</label><input id="pN" type="password" inputmode="numeric" maxlength="8">' +
+    '<label>Repita o novo PIN</label><input id="pR" type="password" inputmode="numeric" maxlength="8">' +
+    '<div id="pErro" class="erro"></div>' +
+    '<div class="rodape"><button data-fechar>Voltar</button><button class="pri" id="pOk">Salvar</button></div>'
+  );
+  $('pOk').onclick = async () => {
+    if ($('pN').value !== $('pR').value) return $('pErro').textContent = 'Os PINs novos não conferem.';
+    $('pOk').disabled = true;
+    try { TOKEN = await api('trocarMeuPin', TOKEN, $('pA').value, $('pN').value); guardar('agendaToken', TOKEN); fecharModal(); toast('PIN alterado ✔'); }
+    catch(er){ $('pErro').textContent = er.message; $('pOk').disabled = false; }
+  };
+}
+
+/* ---------- eventos da tela ---------- */
+$('btnEntrar').onclick = entrar;
+$('lPin').addEventListener('keydown', e => { if (e.key === 'Enter') entrar(); });
+$('btnSair').onclick = sair;
+$('btnEu').onclick = abrirMeuPin;
+$('btnMaster').onclick = abrirMaster;
+$('avisoPend').onclick = abrirMaster;
+$('btnNovo').onclick = () => abrirForm(null);
+$('btnHoje').onclick = () => escolherDia(iso(new Date()));
+function mudarMes(n){
+  mes = new Date(mes.getFullYear(), mes.getMonth() + n, 1);
+  const hoje = new Date();
+  diaSel = (mes.getMonth() === hoje.getMonth() && mes.getFullYear() === hoje.getFullYear()) ? iso(hoje) : iso(mes);
+  carregar();
+}
+$('btnMesAnt').onclick = () => mudarMes(-1);
+$('btnMesProx').onclick = () => mudarMes(1);
+$('btnCompleta').onclick = () => window.open(URL_APP, '_blank');
+$('grade').addEventListener('click', e => { const b = e.target.closest('[data-dia]'); if (b) escolherDia(b.dataset.dia); });
+$('diaLista').addEventListener('click', e => { const el = e.target.closest('[data-a]'); if (el) executarAcao(el.dataset.a, el); });
+$('lista').addEventListener('click', e => { const el = e.target.closest('[data-a]'); if (el) executarAcao(el.dataset.a, el); });
+$('caixa').addEventListener('click', e => {
+  if (e.target.closest('[data-fechar]')) return fecharModal();
+  const a = e.target.closest('[data-a]'); if (a) return executarAcao(a.dataset.a, a);
+  const m = e.target.closest('[data-m]'); if (m) return acaoMaster(m.dataset.m, m);
+});
+$('modal').addEventListener('click', e => { if (e.target.id === 'modal' && !$('modal').dataset.travado) fecharModal(); });
+
+/* ---------- início ---------- */
+if (WIDGET){ document.body.classList.add('widget'); $('btnCompleta').classList.remove('hidden'); }
+TOKEN = ler('agendaToken');
+if (TOKEN){ mostrarApp(); carregar(); } else mostrarLogin();
+// Atualiza sozinho a cada 1 minuto
+setInterval(() => {
+  if (TOKEN && document.visibilityState === 'visible' && $('modal').classList.contains('hidden')) carregar(true);
+}, 60000);
+</script>
+</body>
+</html>

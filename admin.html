@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Agenda Rei das Capas · Administração</title>
+<style>
+:root{--bg:#f4f5f7;--txt:#1d2430;--mut:#6b7280;--line:#e5e7eb;--marca:#F97316;--pri:#EA580C;--pri-esc:#C2410C;--bad:#c62828}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--txt);font-size:15px}
+.caixa{max-width:360px;margin:60px auto;background:#fff;padding:24px;border-radius:14px;border:1px solid var(--line);border-top:4px solid var(--pri)}
+h1{margin:0 0 4px;font-size:20px}
+.sub{color:var(--mut);font-size:13px}
+label{display:block;font-size:13px;color:var(--mut);margin:12px 0 4px}
+input{font:inherit;width:100%;padding:9px 10px;border:1px solid #cfd4dc;border-radius:8px}
+input:focus{outline:2px solid var(--marca);outline-offset:-1px;border-color:var(--marca)}
+button{font:inherit;cursor:pointer;border-radius:8px;padding:9px 14px;border:1px solid var(--pri-esc);background:var(--pri-esc);color:#fff;font-weight:600}
+button:hover:not(:disabled){background:#9A3412}
+button:disabled{opacity:.5;cursor:default}
+.rodape{display:flex;justify-content:flex-end;margin-top:16px}
+.erro{color:var(--bad);font-size:14px;margin-top:8px;min-height:1em}
+.hidden{display:none}
+</style>
+</head>
+<body>
+
+<!-- Login do administrador -->
+<div class="caixa" id="tLogin">
+  <h1>🔐 Administração</h1>
+  <div class="sub">Agenda Rei das Capas</div>
+  <label>Nome</label>
+  <input id="aNome" maxlength="40" autocomplete="off">
+  <label>PIN</label>
+  <input id="aPin" type="password" inputmode="numeric" autocomplete="off">
+  <div class="erro" id="aErro"></div>
+  <div class="rodape"><button id="aEntrar">Entrar</button></div>
+</div>
+
+<!-- Criar PIN (primeiro acesso ou PIN redefinido) -->
+<div class="caixa hidden" id="tPin">
+  <h1>🔐 Crie seu PIN</h1>
+  <div class="sub">Você entrou com um PIN provisório. Crie agora o seu PIN pessoal.</div>
+  <label>Novo PIN (4 a 8 números)</label>
+  <input id="cN" type="password" inputmode="numeric" maxlength="8">
+  <label>Repita o novo PIN</label>
+  <input id="cR" type="password" inputmode="numeric" maxlength="8">
+  <div class="erro" id="cErro"></div>
+  <div class="rodape"><button id="cOk">Salvar meu PIN</button></div>
+</div>
+
+<script src="config.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+let tokenTemp = null, pinTemp = '';
+
+function api(fn, ...args){
+  return fetch(API_URL, { method: 'POST', body: JSON.stringify({ fn: fn, args: args }), credentials: 'omit', redirect: 'follow' })
+    .then(r => r.json(), () => { throw new Error('Sem conexão com o sistema. Verifique a internet.'); })
+    .then(j => { if (!j.ok) throw new Error(String(j.erro || 'Erro').replace(/^(Exception|Error):\s*/, '')); return j.resultado; });
+}
+function irParaAgenda(token){
+  try { localStorage.setItem('agendaToken', token); } catch(e){}
+  location.href = 'index.html';
+}
+
+async function entrar(){
+  $('aErro').textContent = '';
+  const nome = $('aNome').value.trim(), pin = $('aPin').value;
+  if (!nome || !pin) return $('aErro').textContent = 'Preencha nome e PIN.';
+  $('aEntrar').disabled = true;
+  try {
+    const r = await api('login', nome, pin);
+    if (!r.master) throw new Error('Esta página é só para administradores. Use a página normal da agenda.');
+    if (r.trocarPin){ tokenTemp = r.token; pinTemp = pin; $('tLogin').classList.add('hidden'); $('tPin').classList.remove('hidden'); $('cN').focus(); return; }
+    irParaAgenda(r.token);
+  } catch(e){ $('aErro').textContent = e.message; $('aPin').value = ''; }
+  finally { $('aEntrar').disabled = false; }
+}
+
+async function criarPin(){
+  $('cErro').textContent = '';
+  const novo = $('cN').value;
+  if (!/^\d{4,8}$/.test(novo)) return $('cErro').textContent = 'O PIN deve ter de 4 a 8 números.';
+  if (novo !== $('cR').value) return $('cErro').textContent = 'Os PINs não conferem.';
+  $('cOk').disabled = true;
+  try { irParaAgenda(await api('trocarMeuPin', tokenTemp, pinTemp, novo)); }
+  catch(e){ $('cErro').textContent = e.message; $('cOk').disabled = false; }
+}
+
+$('aEntrar').onclick = entrar;
+$('aPin').addEventListener('keydown', e => { if (e.key === 'Enter') entrar(); });
+$('aNome').addEventListener('keydown', e => { if (e.key === 'Enter') $('aPin').focus(); });
+$('cOk').onclick = criarPin;
+$('cR').addEventListener('keydown', e => { if (e.key === 'Enter') criarPin(); });
+
+if (typeof API_URL === 'undefined' || !/\/exec$/.test(API_URL)) $('aErro').textContent = 'Falta configurar: cole o link /exec no arquivo config.js.';
+$('aNome').focus();
+</script>
+</body>
+</html>
